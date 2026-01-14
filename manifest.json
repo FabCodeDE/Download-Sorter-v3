@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Download Sorter",
+  "version": "3.0",
+  "description": "__MSG_extDescription__",
+  "default_locale": "en",
+  "icons": {
+    "48": "dist/img/icon48.png",
+    "128": "dist/img/icon128.png"
+  },
+  "action": {
+    "default_icon": {
+      "16": "dist/img/icon16.png"
+    },
+    "default_title": "Download sorter",
+    "default_popup": "options.html"
+  },
+  "background": {
+    "service_worker": "bg.js"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "permissions": [
+    "downloads",
+    "storage"
+  ]
+}
