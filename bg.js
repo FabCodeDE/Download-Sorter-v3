@@ -5,10 +5,6 @@ let rulesCache = [];
 let settingsLoaded = false;
 let settingsLoading = false;
 let settingsWaiters = [];
-let debugLogging = false;
-
-const DEBUG_LOGS_KEY = "debugLogs";
-const DEBUG_LOGS_MAX_ENTRIES = 200;
 
 function parseRulesValue(value) {
   if (typeof value === "string") {
@@ -32,41 +28,7 @@ function applyStorageSettings(items) {
     rulesCache = parseRulesValue(items.rules);
   }
 
-  if (items && typeof items.debugLogging === "boolean") {
-    debugLogging = items.debugLogging;
-  }
-
   if (!Array.isArray(rulesCache)) rulesCache = [];
-}
-
-function appendDebugLogEntry(entry) {
-  if (!debugLogging) return;
-  try {
-    chrome.storage.local.get({ [DEBUG_LOGS_KEY]: [] }, (items) => {
-      const logs = Array.isArray(items[DEBUG_LOGS_KEY]) ? items[DEBUG_LOGS_KEY] : [];
-      logs.push(entry);
-      if (logs.length > DEBUG_LOGS_MAX_ENTRIES) {
-        logs.splice(0, logs.length - DEBUG_LOGS_MAX_ENTRIES);
-      }
-      chrome.storage.local.set({ [DEBUG_LOGS_KEY]: logs });
-    });
-  } catch (e) {
-    // ignore logging/storage errors
-  }
-}
-
-function debugLog(event, data) {
-  if (!debugLogging) return;
-  try {
-    console.log("[Download Sorter]", event, data || "");
-  } catch (e) {
-    // ignore console errors
-  }
-  appendDebugLogEntry({
-    ts: Date.now(),
-    event: String(event || ""),
-    data: data && typeof data === "object" ? data : data ? { value: data } : null
-  });
 }
 
 function ensureSettingsLoaded(callback) {
@@ -79,15 +41,10 @@ function ensureSettingsLoaded(callback) {
   if (settingsLoading) return true;
 
   settingsLoading = true;
-  chrome.storage.sync.get(["defaultFolder", "rules", "debugLogging"], (items) => {
+  chrome.storage.sync.get(["defaultFolder", "rules"], (items) => {
     settingsLoading = false;
     applyStorageSettings(items);
     settingsLoaded = true;
-
-    debugLog("settings.loaded", {
-      defaultFolder,
-      rulesCount: Array.isArray(rulesCache) ? rulesCache.length : 0
-    });
 
     const waiters = settingsWaiters;
     settingsWaiters = [];
@@ -161,9 +118,6 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
       rulesCache = [];
     }
   }
-  if (changes.debugLogging) {
-    debugLogging = !!changes.debugLogging.newValue;
-  }
 
   settingsLoaded = true;
 });
@@ -231,15 +185,11 @@ chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
     let folder = defaultFolder;
     if (!Array.isArray(rulesCache)) rulesCache = [];
     const originalFilename = item && item.filename ? String(item.filename) : "";
-    let matchedRule = null;
-    let matchedRuleIndex = -1;
 
     for (let i = 0; i < rulesCache.length; i++) {
       const rule = rulesCache[i];
       if (rule && matches(rule.extension || "", originalFilename)) {
         folder = rule.foldername || defaultFolder;
-        matchedRule = rule;
-        matchedRuleIndex = i;
         break;
       }
     }
@@ -249,32 +199,11 @@ chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
     const fallbackName = normalizeRelativePath(getBasename(originalFilename)) || "download";
     const finalFilename = safeFilename || fallbackName;
     const suggested = safeFolder ? safeFolder + "/" + finalFilename : finalFilename;
-    debugLog("download.suggest", {
-      id: item && typeof item.id !== "undefined" ? item.id : null,
-      url: item && item.url ? item.url : null,
-      originalFilename,
-      folderRaw: folder,
-      folderSafe: safeFolder,
-      matchedRule: matchedRule
-        ? {
-            index: matchedRuleIndex,
-            extension: matchedRule.extension || "",
-            foldername: matchedRule.foldername || ""
-          }
-        : null,
-      suggested
-    });
     suggest({ filename: suggested });
   };
 
   const isAsync = ensureSettingsLoaded(determineAndSuggest);
-  if (isAsync) {
-    debugLog("download.deferredUntilSettingsLoaded", {
-      id: item && typeof item.id !== "undefined" ? item.id : null,
-      filename: item && item.filename ? item.filename : null
-    });
-    return true;
-  }
+  if (isAsync) return true;
 });
 
 // Load settings at service worker start
