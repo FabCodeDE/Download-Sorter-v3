@@ -40,6 +40,23 @@
 	        </tbody>
 	    </table>
 
+		<div class="panel panel-default">
+			<div class="panel-heading">Debug</div>
+			<div class="panel-body">
+				<div class="checkbox">
+					<label>
+						<input type="checkbox" id="debugLogging">
+						Enable debug logging
+					</label>
+				</div>
+				<div class="btn-group" role="group" aria-label="Debug log controls">
+					<button type="button" id="refreshDebugLogs" class="btn btn-default btn-sm">Refresh logs</button>
+					<button type="button" id="clearDebugLogs" class="btn btn-danger btn-sm">Clear logs</button>
+				</div>
+				<pre id="debugLogs" style="margin-top: 10px; max-height: 260px; overflow: auto; white-space: pre-wrap;"></pre>
+			</div>
+		</div>
+
 	    <table class="hidden">
 	        <tr id="rule-template" class="hidden">
 	            <td class="number"></td>

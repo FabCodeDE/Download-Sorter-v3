@@ -70,6 +70,41 @@ function storeRules() {
   chrome.storage.sync.set({ 'rules': JSON.stringify(array) });
 }
 
+function loadDebugLoggingSetting() {
+  chrome.storage.sync.get({ debugLogging: false }, function (items) {
+    $('#debugLogging').prop('checked', !!items.debugLogging);
+  });
+}
+
+function storeDebugLoggingSetting() {
+  chrome.storage.sync.set({ debugLogging: $('#debugLogging').is(':checked') });
+}
+
+function formatDebugLogEntry(entry) {
+  try {
+    var ts = entry && entry.ts ? new Date(entry.ts).toISOString() : '';
+    var eventName = entry && entry.event ? String(entry.event) : 'log';
+    var data = entry && entry.data ? JSON.stringify(entry.data) : '';
+    return (ts ? ts + ' ' : '') + eventName + (data ? ' ' + data : '');
+  } catch (e) {
+    return String(entry);
+  }
+}
+
+function loadDebugLogs() {
+  chrome.storage.local.get({ debugLogs: [] }, function (items) {
+    var logs = Array.isArray(items.debugLogs) ? items.debugLogs : [];
+    var lines = logs.map(formatDebugLogEntry);
+    $('#debugLogs').text(lines.join('\n'));
+  });
+}
+
+function clearDebugLogs() {
+  chrome.storage.local.remove('debugLogs', function () {
+    loadDebugLogs();
+  });
+}
+
 function init() {
   chrome.storage.sync.get('defaultFolder', function (items) {
     $('#defaultFolder').val(items.defaultFolder || 'default');
@@ -79,11 +114,32 @@ function init() {
     chrome.storage.sync.set({ 'defaultFolder': $('#defaultFolder').val() });
   });
 
+  loadDebugLoggingSetting();
+  $('#debugLogging').on('change', function () {
+    storeDebugLoggingSetting();
+  });
+  $('#refreshDebugLogs').on('click', function () {
+    loadDebugLogs();
+  });
+  $('#clearDebugLogs').on('click', function () {
+    clearDebugLogs();
+  });
+
+  chrome.storage.onChanged.addListener(function (changes, areaName) {
+    if (areaName === 'sync' && changes.debugLogging) {
+      $('#debugLogging').prop('checked', !!changes.debugLogging.newValue);
+    }
+    if (areaName === 'local' && changes.debugLogs) {
+      loadDebugLogs();
+    }
+  });
+
   $('#new').on('click', function () {
     new Rule();
   });
 
   loadRules();
+  loadDebugLogs();
 }
 
 window.onload = function () {
